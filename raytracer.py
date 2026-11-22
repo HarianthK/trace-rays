@@ -212,15 +212,21 @@ def load_obj(text, colour, reflect=0.0, scale=1.0, offset=(0.0, 0.0, 0.0)):
         if not -len(table) <= i <= len(table) or i == 0:
             raise ValueError(f"index {i} names nothing: there are {len(table)}, counted from 1 or back from -1")
         return table[i - 1 if i > 0 else i]
+
+    def three(words):
+        if len(words) < 4:
+            raise ValueError("a v or vn line needs three numbers")
+        return tuple(float(w) for w in words[1:4])
     for number, line in enumerate(text.splitlines(), 1):
         words = line.split("#")[0].split()
         if not words:
             continue
         try:
             if words[0] == "v":
-                verts.append(add(mul(tuple(float(w) for w in words[1:4]), scale), offset))
+                verts.append(add(mul(three(words), scale), offset))
             elif words[0] == "vn":
-                norms.append(unit(tuple(float(w) for w in words[1:4])))
+                # A normal of length 0 points nowhere, so a face using it is shaded flat instead.
+                norms.append(unit(three(words)) if length(three(words)) else None)
             elif words[0] == "f":
                 corners = []
                 for w in words[1:]:
@@ -230,6 +236,8 @@ def load_obj(text, colour, reflect=0.0, scale=1.0, offset=(0.0, 0.0, 0.0)):
                     raise ValueError("a face needs three corners")
                 for i in range(1, len(corners) - 1):
                     (a, na), (b, nb), (c, nc) = corners[0], corners[i], corners[i + 1]
+                    if length(cross(sub(b, a), sub(c, a))) == 0:
+                        continue  # corners in a line: no area, so no ray can hit it
                     tris.append(Triangle(a, b, c, colour, reflect, (na, nb, nc) if na and nb and nc else None))
         except ValueError as e:
             raise ValueError(f"line {number}: {line.strip()}: {e}") from None
@@ -435,22 +443,33 @@ def png(rows, width, height):
 
 if __name__ == "__main__":
     argv = sys.argv[1:]
-    out = argv[argv.index("-o") + 1] if "-o" in argv else "render.png"
-    width = int(argv[argv.index("-w") + 1]) if "-w" in argv else 480
-    samples = int(argv[argv.index("-s") + 1]) if "-s" in argv else 2
-    processes = int(argv[argv.index("-p") + 1]) if "-p" in argv else None
+
+    def flag(name, kind, default):
+        if name not in argv:
+            return default
+        try:
+            return kind(argv[argv.index(name) + 1])
+        except (IndexError, ValueError):
+            sys.exit(f"{name} needs a value after it, as in the usage at the top of raytracer.py")
+    out = flag("-o", str, "render.png")
+    width = flag("-w", int, 480)
+    samples = flag("-s", int, 2)
+    processes = flag("-p", int, None)
     # -H sets the height; without it the picture is 16:9. The camera keeps its width and fits the height.
-    height = int(argv[argv.index("-H") + 1]) if "-H" in argv else round(width * 9 / 16)
+    height = flag("-H", int, round(width * 9 / 16))
     # -a is the lens's width in scene units (0, the default, is a pinhole); -f is how far ahead it is sharp.
-    aperture = float(argv[argv.index("-a") + 1]) if "-a" in argv else 0.0
-    focus = float(argv[argv.index("-f") + 1]) if "-f" in argv else None
-    light_radius = float(argv[argv.index("-l") + 1]) if "-l" in argv else 0.0
+    aperture = flag("-a", float, 0.0)
+    focus = flag("-f", float, None)
+    light_radius = flag("-l", float, 0.0)
     # -g R,G,B tints the glass ball: what it soaks up of each per unit crossed, so thick parts are deeper.
-    tint = tuple(float(v) for v in argv[argv.index("-g") + 1].split(",")) if "-g" in argv else None
+    tint = flag("-g", lambda v: tuple(float(x) for x in v.split(",")), None)
     if tint and (len(tint) != 3 or min(tint) < 0):
         sys.exit("-g takes three numbers, 0 or more, as in -g 0,1.5,2")
     if aperture < 0 or light_radius < 0 or (focus is not None and focus <= 0):
         sys.exit("-a and -l must be 0 or more and -f more than 0")
+    # A PNG cannot be 0 pixels on a side, and 0 samples would leave every pixel undefined.
+    if min(width, height, samples) < 1 or (processes is not None and processes < 0):
+        sys.exit("-w, -H and -s must be 1 or more, and -p 0 or more")
     rows = render(width, height, samples, processes, aperture, focus, light_radius, tint)
     open(out, "wb").write(png(rows, width, height))
     print(f"{out}: {width}x{height}, {samples * samples} samples per pixel")

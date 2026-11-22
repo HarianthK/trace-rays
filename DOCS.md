@@ -373,3 +373,23 @@ wrong: looking straight up from the centre, the 4% that bounces back in comes
 out facing the white part of the sky, which is brighter in red than the blue
 part overhead, so the share was not simply exp(-a r). Looking level puts the
 same sky on both sides.
+
+## Input that used to crash it
+
+Three kinds of OBJ line ended the program with a bare Python error and no line
+number. A face whose three corners lie on one line has a cross product of
+length 0, and turning that into a unit normal divided by zero. Exporters
+leave such faces in quite often. No ray can hit a face with no area, so it is
+now dropped. A `vn 0 0 0` normal did the same. It points nowhere, so it is now
+kept as missing, and a face that uses it is shaded flat. A `v` line with only
+two numbers failed on the missing third with `IndexError`. It now gets the
+same "line N" error as every other bad line.
+
+On the command line, `-s 0` divided by zero when it averaged the samples, and
+`-w 0` or `-H 0` wrote a PNG 0 pixels wide, which the PNG standard forbids and
+no viewer opens. A negative size failed inside `struct.pack`, and a missing or
+mistyped value raised a traceback. Every value now goes through one `flag`
+helper that exits with a one-line message, followed by a check that the sizes
+and sample count are at least 1.
+
+Each of the five guards was taken out in turn, and the tests failed each time.

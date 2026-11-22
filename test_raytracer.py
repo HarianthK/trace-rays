@@ -325,6 +325,14 @@ f 1/1 2/1 4
             raise AssertionError(f"{broken!r} was accepted")
         except ValueError as e:
             assert why in str(e), (broken, e)
+    try:
+        rt.load_obj("v 1 2\nv 0 1 0\nv 0 0 1\nf 1 2 3", rt.BLACK)
+        raise AssertionError("a vertex of two numbers was accepted")
+    except ValueError as e:
+        assert "line 1" in str(e) and "three numbers" in str(e), e
+    # Exporters leave in faces of no area and normals of no length; the first is dropped, the second unused.
+    flat = rt.load_obj("v 0 0 0\nv 1 0 0\nv 2 0 0\nv 0 1 0\nvn 0 0 0\nf 1 2 3\nf 1//1 2//1 4//1", rt.BLACK)
+    assert len(flat.triangles) == 1 and flat.triangles[0].normals is None
     print(f"meshes: 2000 rays find the same triangle through the box tree as without it, {hits} hits; OBJ read")
 
     # A round lamp, radius 1, ten units straight up; a ball halfway, off to the side. From the
@@ -416,6 +424,10 @@ f 1/1 2/1 4
             assert got.size == size, f"{flags} made {got.size}, not {size}"
             pictures[" ".join(flags)] = open(out, "rb").read()
         assert pictures["-w 32 -g 0,1,1"] != pictures["-w 32"], "-g left the glass clear"
+        # A size or sample count that cannot make a picture is a one-line error, not a traceback or an empty PNG.
+        for flags in (["-w", "8", "-s", "0"], ["-w", "0"], ["-w", "8", "-H", "0"], ["-w", "-5"], ["-w", "abc"], ["-p", "1", "-w"]):
+            r = subprocess.run([sys.executable, rt.__file__, *flags, "-p", "1", "-o", out], capture_output=True, text=True)
+            assert r.returncode != 0 and "Traceback" not in r.stderr and r.stderr.strip(), f"{flags}: {r.returncode} {r.stderr[-200:]!r}"
     finally:
         if os.path.exists(out):
             os.remove(out)

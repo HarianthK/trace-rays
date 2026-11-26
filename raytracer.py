@@ -463,6 +463,9 @@ if __name__ == "__main__":
     light_radius = flag("-l", float, 0.0)
     # -g R,G,B tints the glass ball: what it soaks up of each per unit crossed, so thick parts are deeper.
     tint = flag("-g", lambda v: tuple(float(x) for x in v.split(",")), None)
+    # float() takes nan and inf, which pass every comparison below; -a nan made a blank white picture.
+    if not all(math.isfinite(x) for x in (aperture, light_radius, focus or 1, *(tint or ()))):
+        sys.exit("-a, -f, -l and -g take ordinary numbers, not nan or inf")
     if tint and (len(tint) != 3 or min(tint) < 0):
         sys.exit("-g takes three numbers, 0 or more, as in -g 0,1.5,2")
     if aperture < 0 or light_radius < 0 or (focus is not None and focus <= 0):
@@ -472,4 +475,4 @@ if __name__ == "__main__":
         sys.exit("-w, -H and -s must be 1 or more, and -p 0 or more")
     rows = render(width, height, samples, processes, aperture, focus, light_radius, tint)
     open(out, "wb").write(png(rows, width, height))
-    print(f"{out}: {width}x{height}, {samples * samples} samples per pixel")
+    print(f"{out}: {width}x{height}, {samples * samples} sample{'' if samples == 1 else 's'} per pixel")

@@ -393,3 +393,14 @@ helper that exits with a one-line message, followed by a check that the sizes
 and sample count are at least 1.
 
 Each of the five guards was taken out in turn, and the tests failed each time.
+
+## nan and inf on the command line
+
+Python's `float()` reads "nan" and "inf", and nan fails every comparison, so
+`-a nan` slipped past the check that the aperture is 0 or more. Every lens ray
+then had a nan origin, and the picture came out solid white with no error.
+`-g nan,0,0` tinted part of the ball wrongly in the same way, and inf passed
+too. `-a`, `-f`, `-l` and `-g` must now be finite, or the command stops with
+one line saying so. The closing line also said "1 samples per pixel" for
+`-s 1`; it now says "1 sample". `test_raytracer.py` runs four such flags and the
+`-s 1` line, and fails on the old code.

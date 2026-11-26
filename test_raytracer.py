@@ -428,6 +428,12 @@ f 1/1 2/1 4
         for flags in (["-w", "8", "-s", "0"], ["-w", "0"], ["-w", "8", "-H", "0"], ["-w", "-5"], ["-w", "abc"], ["-p", "1", "-w"]):
             r = subprocess.run([sys.executable, rt.__file__, *flags, "-p", "1", "-o", out], capture_output=True, text=True)
             assert r.returncode != 0 and "Traceback" not in r.stderr and r.stderr.strip(), f"{flags}: {r.returncode} {r.stderr[-200:]!r}"
+        # nan and inf pass every comparison; -a nan used to write a blank white picture.
+        for flags in (["-a", "nan"], ["-f", "inf"], ["-l", "nan"], ["-g", "nan,0,0"]):
+            r = subprocess.run([sys.executable, rt.__file__, "-w", "8", "-s", "1", *flags, "-p", "1", "-o", out], capture_output=True, text=True)
+            assert r.returncode != 0 and "not nan or inf" in r.stderr, f"{flags}: {r.returncode} {r.stderr[-200:]!r}"
+        r = subprocess.run([sys.executable, rt.__file__, "-w", "8", "-s", "1", "-p", "1", "-o", out], capture_output=True, text=True)
+        assert r.stdout.strip().endswith("1 sample per pixel"), r.stdout
     finally:
         if os.path.exists(out):
             os.remove(out)

@@ -404,3 +404,13 @@ too. `-a`, `-f`, `-l` and `-g` must now be finite, or the command stops with
 one line saying so. The closing line also said "1 samples per pixel" for
 `-s 1`; it now says "1 sample". `test_raytracer.py` runs four such flags and the
 `-s 1` line, and fails on the old code.
+
+## An output that cannot be written
+
+`-o` named a file that was only opened once the render was done, so a typo in
+the folder threw a traceback after minutes of work and the picture was lost.
+The command line now opens the file for appending (which does not wipe an old
+render) before it starts, and removes it again if it was not there before.
+The final write is caught too, in case the disk fills while rendering. The
+test asks for a 640-pixel, 16-sample render into a missing folder with a
+30-second limit: the old code is still rendering when the limit runs out.

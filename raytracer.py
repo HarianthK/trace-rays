@@ -473,6 +473,17 @@ if __name__ == "__main__":
     # A PNG cannot be 0 pixels on a side, and 0 samples would leave every pixel undefined.
     if min(width, height, samples) < 1 or (processes is not None and processes < 0):
         sys.exit("-w, -H and -s must be 1 or more, and -p 0 or more")
+    # Find out now if -o can be written, not after a render that may take minutes.
+    existed = os.path.exists(out)
+    try:
+        open(out, "ab").close()
+    except OSError as e:
+        sys.exit(f"{out}: {e}")
+    if not existed:
+        os.remove(out)
     rows = render(width, height, samples, processes, aperture, focus, light_radius, tint)
-    open(out, "wb").write(png(rows, width, height))
+    try:
+        open(out, "wb").write(png(rows, width, height))
+    except OSError as e:
+        sys.exit(f"{out}: {e}")
     print(f"{out}: {width}x{height}, {samples * samples} sample{'' if samples == 1 else 's'} per pixel")

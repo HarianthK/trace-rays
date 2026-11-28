@@ -434,6 +434,10 @@ f 1/1 2/1 4
             assert r.returncode != 0 and "not nan or inf" in r.stderr, f"{flags}: {r.returncode} {r.stderr[-200:]!r}"
         r = subprocess.run([sys.executable, rt.__file__, "-w", "8", "-s", "1", "-p", "1", "-o", out], capture_output=True, text=True)
         assert r.stdout.strip().endswith("1 sample per pixel"), r.stdout
+        # An -o that cannot be written is refused at once; this render would take minutes.
+        bad = os.path.join(os.path.dirname(out), "t-nodir", "x.png")
+        r = subprocess.run([sys.executable, rt.__file__, "-w", "640", "-s", "4", "-p", "1", "-o", bad], capture_output=True, text=True, timeout=30)
+        assert r.returncode != 0 and "Traceback" not in r.stderr and "x.png:" in r.stderr, f"{r.returncode} {r.stderr[-200:]!r}"
     finally:
         if os.path.exists(out):
             os.remove(out)

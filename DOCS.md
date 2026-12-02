@@ -414,3 +414,9 @@ render) before it starts, and removes it again if it was not there before.
 The final write is caught too, in case the disk fills while rendering. The
 test asks for a 640-pixel, 16-sample render into a missing folder with a
 30-second limit: the old code is still rendering when the limit runs out.
+
+## Your own model, with -m
+
+`load_obj` could read OBJ files, but nothing on the command line used it, so the only meshes were the ones in the code. `-m FILE.obj` loads one in the red ball's place: it is read once at scale 1 to find its box, then again scaled so its longest side is 1.6 (the ball's width), centred on where the ball stood, with its lowest point on the floor. It takes the ball's colour and shine. A file that is missing or not OBJ stops before rendering, with one line.
+
+Faces must wind counter-clockwise seen from outside, as OBJ says; a face wound the other way has its normal pointing in and comes out dark. On Windows each worker process starts from a fresh import, so the model given to the main process would not be in theirs. `render` hands the path to the pool's initializer and each worker loads it too. The test catches that: with 3 processes the picture must match 1 process byte for byte, and without the initializer it shows the ball.

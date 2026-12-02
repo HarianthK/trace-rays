@@ -443,6 +443,31 @@ f 1/1 2/1 4
             os.remove(out)
     print("-H sets the height, and 16:9 is the default")
 
+    # -m puts an OBJ where the red ball was: longest side 1.6, centred on it, standing on the floor.
+    import tempfile
+    cube = os.path.join(tempfile.mkdtemp(), "cube.obj")
+    with open(cube, "w") as f:
+        f.write("v 0 0 0\nv 2 0 0\nv 2 1 0\nv 0 1 0\nv 0 0 3\nv 2 0 3\nv 2 1 3\nv 0 1 3\n"
+                "f 4 3 2 1\nf 6 7 8 5\nf 2 6 5 1\nf 3 7 6 2\nf 4 8 7 3\nf 1 5 8 4\n")
+    try:
+        rt.use_model(cube)
+        lo, hi = rt.Mesh.bounds(rt.SCENE[1].triangles)
+        want_lo, want_hi = (-1.6 / 3, -0.5, -3.2), (1.6 / 3, -0.5 + 1.6 / 3, -1.6)
+        assert all(abs(a - b) < 1e-9 for a, b in zip(lo + hi, want_lo + want_hi)), (lo, hi)
+        rt.SCENE[1] = rt.BALL
+        # A worker imports the file afresh, so 3 processes only match 1 if each loads the model itself.
+        boxed = lambda processes: rt.render(48, 27, samples=1, processes=processes, model=cube)
+        plain = rt.render(48, 27, samples=1, processes=1)
+        assert boxed(1) == boxed(3) != plain
+        rt.SCENE[1] = rt.BALL
+        import subprocess
+        r = subprocess.run([sys.executable, rt.__file__, "-m", cube + ".missing", "-o", cube + ".png"], capture_output=True, text=True)
+        assert r.returncode == 1 and r.stderr.count("\n") == 1 and "Traceback" not in r.stderr, r
+    finally:
+        rt.SCENE[1] = rt.BALL
+        os.remove(cube)
+    print("-m stands an OBJ on the floor in the red ball's place, on any number of cores")
+
 
 # Each worker process imports this file again, so nothing may run on import alone.
 if __name__ == "__main__":

@@ -39,6 +39,8 @@ routine make the whole picture.
   tests only the triangles in the boxes it passes through. `load_obj` reads
   Wavefront OBJ files, and `torus` makes the ring in the picture, 1,024
   triangles that cost a ray about as much as two spheres.
+- Your own model: `-m model.obj` stands it on the floor in the red ball's
+  place, scaled so its longest side is the ball's width.
 - Depth of field: `-a` gives the camera a lens that wide, and `-f` says how
   far ahead it is sharp (by default, the point the camera looks at). Nearer and
   further things blur. The default, no lens, draws the picture above unchanged.

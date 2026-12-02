@@ -1,5 +1,5 @@
 # A ray tracer: spheres, triangles, glass, a checkered floor, shadows, reflections, writing its own PNG.
-# Run: python raytracer.py [-o out.png] [-w 640] [-H 360] [-s 2] [-p processes] [-a aperture] [-f focus] [-l lamp radius] [-g R,G,B glass tint]. DOCS.md explains the maths.
+# Run: python raytracer.py [-o out.png] [-w 640] [-H 360] [-s 2] [-p processes] [-a aperture] [-f focus] [-l lamp radius] [-g R,G,B glass tint] [-m model.obj]. DOCS.md explains the maths.
 import math
 import multiprocessing
 import os
@@ -272,7 +272,7 @@ def pyramid(centre, half, height, colour, reflect=0.0):
 
 SCENE = [
     Plane(-0.5, [(0.85, 0.85, 0.88), (0.18, 0.20, 0.24)], reflect=0.15),
-    Sphere((0.0, 0.3, -2.4), 0.8, (0.85, 0.25, 0.25), reflect=0.35),
+    BALL := Sphere((0.0, 0.3, -2.4), 0.8, (0.85, 0.25, 0.25), reflect=0.35),
     Sphere((-1.35, -0.05, -1.9), 0.45, (0.25, 0.55, 0.85), reflect=0.1),
     Sphere((1.25, 0.0, -2.0), 0.5, (0.95, 0.80, 0.30), reflect=0.6),
     *pyramid((-0.62, -0.5, -1.5), 0.25, 0.55, (0.40, 0.75, 0.40), reflect=0.1),
@@ -280,6 +280,16 @@ SCENE = [
     GLASS := Sphere((0.35, -0.15, -1.1), 0.35, BLACK, ior=1.5),
 ]
 LIGHT = (-2.2, 3.0, 0.4)
+MODEL_SPOT, MODEL_SIZE = (0.0, -0.5, -2.4), 1.6
+
+
+def use_model(path):
+    # -m: an OBJ in the red ball's place, its longest side the ball's width, standing on the floor.
+    text = open(path, encoding="utf-8", errors="replace").read()
+    lo, hi = Mesh.bounds(load_obj(text, BLACK).triangles)
+    k = MODEL_SIZE / max(h - l for l, h in zip(lo, hi))
+    offset = (MODEL_SPOT[0] - k * (lo[0] + hi[0]) / 2, MODEL_SPOT[1] - k * lo[1], MODEL_SPOT[2] - k * (lo[2] + hi[2]) / 2)
+    SCENE[1] = load_obj(text, BALL.colour, BALL.reflect, k, offset)
 AMBIENT = 0.12
 # -l: the lamp's radius. 0 is a point, with hard shadows; bigger blurs their edges, SHADOW_RAYS rays a point.
 LIGHT_RADIUS, SHADOW_RAYS = 0.0, 16
@@ -418,15 +428,18 @@ def render_row(job):
     return bytes(row)
 
 
-def render(width=480, height=270, samples=2, processes=None, aperture=0.0, focus=None, light_radius=0.0, tint=None):
+def render(width=480, height=270, samples=2, processes=None, aperture=0.0, focus=None, light_radius=0.0, tint=None, model=None):
     # No pixel depends on another, so rows can be drawn in any order on any core. One
     # core is left free by default, so the machine stays usable while it renders.
     focus = FOCUS if focus is None else focus
     jobs = [(y, width, height, samples, aperture, focus, light_radius, tint) for y in range(height)]
     processes = processes or max(1, (os.cpu_count() or 2) - 1)
+    if model:
+        use_model(model)
     if processes == 1:
         return [render_row(job) for job in jobs]
-    with multiprocessing.Pool(processes) as pool:
+    # A worker starts from a fresh import on Windows, so it loads the model itself.
+    with multiprocessing.Pool(processes, use_model if model else None, (model,) if model else ()) as pool:
         return pool.map(render_row, jobs, chunksize=max(1, height // (processes * 8)))
 
 
@@ -463,6 +476,7 @@ if __name__ == "__main__":
     light_radius = flag("-l", float, 0.0)
     # -g R,G,B tints the glass ball: what it soaks up of each per unit crossed, so thick parts are deeper.
     tint = flag("-g", lambda v: tuple(float(x) for x in v.split(",")), None)
+    model = flag("-m", str, None)
     # float() takes nan and inf, which pass every comparison below; -a nan made a blank white picture.
     if not all(math.isfinite(x) for x in (aperture, light_radius, focus or 1, *(tint or ()))):
         sys.exit("-a, -f, -l and -g take ordinary numbers, not nan or inf")
@@ -473,6 +487,11 @@ if __name__ == "__main__":
     # A PNG cannot be 0 pixels on a side, and 0 samples would leave every pixel undefined.
     if min(width, height, samples) < 1 or (processes is not None and processes < 0):
         sys.exit("-w, -H and -s must be 1 or more, and -p 0 or more")
+    if model:
+        try:
+            use_model(model)
+        except (OSError, ValueError) as e:
+            sys.exit(f"{model}: {e}")
     # Find out now if -o can be written, not after a render that may take minutes.
     existed = os.path.exists(out)
     try:
@@ -481,7 +500,7 @@ if __name__ == "__main__":
         sys.exit(f"{out}: {e}")
     if not existed:
         os.remove(out)
-    rows = render(width, height, samples, processes, aperture, focus, light_radius, tint)
+    rows = render(width, height, samples, processes, aperture, focus, light_radius, tint, model)
     try:
         open(out, "wb").write(png(rows, width, height))
     except OSError as e:

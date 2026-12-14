@@ -412,18 +412,39 @@ f 1/1 2/1 4
     assert rt.render(48, 27, samples=1, processes=1) == rt.render(48, 27, samples=1, processes=1, tint=(0.0, 0.0, 0.0))
     print("tinted glass: each channel fades as exp(-absorb * distance), through a radius or a whole ball")
 
+    # -e moves the eye and reaches the workers; the default eye passed in leaves the picture as it was,
+    # and the eye's own distance to the target is where a lens focuses by default.
+    high = (0.0, 4.0, 2.0)
+    moved = lambda processes: rt.png(rt.render(48, 27, samples=1, processes=processes, eye=high), 48, 27)
+    assert moved(1) == moved(3) != rt.png(rt.render(48, 27, samples=1, processes=1), 48, 27)
+    assert rt.render(48, 27, samples=1, processes=1, eye=rt.EYE) == rt.render(48, 27, samples=1, processes=1)
+    lens = lambda **f: rt.render(32, 18, samples=1, processes=1, aperture=0.1, eye=high, **f)
+    assert lens() == lens(focus=rt.length(rt.sub(rt.TARGET, high))) != lens(focus=rt.FOCUS)
+    # From straight above, the camera's right is the floor's normal crossed with itself: no direction.
+    for eye in (rt.TARGET, rt.add(rt.TARGET, (0.0, 3.0, 0.0)), rt.add(rt.TARGET, (0.0, -1e-3, 0.0))):
+        try:
+            rt.render(8, 4, samples=1, processes=1, eye=eye)
+            raise AssertionError(f"the eye at {eye} was taken")
+        except ValueError as e:
+            assert "straight above" in str(e), e
+    print("-e moves the eye, on any number of cores, and refuses one on or straight above the target")
+
     # -H sets the height on the command line; without it the picture stays 16:9. -a, -f, -l and -g are taken.
     import subprocess
     out = os.path.join(os.path.dirname(os.path.abspath(rt.__file__)), "t-size.png")
     pictures = {}
     try:
-        for flags, size in ((["-w", "40", "-H", "30"], (40, 30)), (["-w", "32"], (32, 18)), (["-w", "32", "-a", "0.1", "-f", "2"], (32, 18)), (["-w", "32", "-l", "0.2"], (32, 18)), (["-w", "32", "-g", "0,1,1"], (32, 18))):
+        for flags, size in ((["-w", "40", "-H", "30"], (40, 30)), (["-w", "32"], (32, 18)), (["-w", "32", "-a", "0.1", "-f", "2"], (32, 18)), (["-w", "32", "-l", "0.2"], (32, 18)), (["-w", "32", "-g", "0,1,1"], (32, 18)), (["-w", "32", "-e", "0,4,2"], (32, 18))):
             subprocess.run([sys.executable, rt.__file__, *flags, "-s", "1", "-p", "1", "-o", out], check=True, capture_output=True)
             got = Image.open(out)
             got.load()
             assert got.size == size, f"{flags} made {got.size}, not {size}"
             pictures[" ".join(flags)] = open(out, "rb").read()
         assert pictures["-w 32 -g 0,1,1"] != pictures["-w 32"], "-g left the glass clear"
+        assert pictures["-w 32 -e 0,4,2"] != pictures["-w 32"], "-e left the eye where it was"
+        for flags, words in ((["-e", "1,2"], "three numbers"), (["-e", "-0.1,3,-2.1"], "straight above"), (["-e", "0,inf,0"], "not nan or inf")):
+            r = subprocess.run([sys.executable, rt.__file__, "-w", "8", "-s", "1", *flags, "-p", "1", "-o", out], capture_output=True, text=True)
+            assert r.returncode == 1 and words in r.stderr and "Traceback" not in r.stderr, f"{flags}: {r.stderr[-200:]!r}"
         # A size or sample count that cannot make a picture is a one-line error, not a traceback or an empty PNG.
         for flags in (["-w", "8", "-s", "0"], ["-w", "0"], ["-w", "8", "-H", "0"], ["-w", "-5"], ["-w", "abc"], ["-p", "1", "-w"]):
             r = subprocess.run([sys.executable, rt.__file__, *flags, "-p", "1", "-o", out], capture_output=True, text=True)

@@ -1,5 +1,5 @@
 # A ray tracer: spheres, triangles, glass, a checkered floor, shadows, reflections, writing its own PNG.
-# Run: python raytracer.py [-o out.png] [-w 640] [-H 360] [-s 2] [-p processes] [-a aperture] [-f focus] [-l lamp radius] [-g R,G,B glass tint] [-m model.obj]. DOCS.md explains the maths.
+# Run: python raytracer.py [-o out.png] [-w 640] [-H 360] [-s 2] [-p processes] [-a aperture] [-f focus] [-l lamp radius] [-g R,G,B glass tint] [-m model.obj] [-e X,Y,Z eye]. DOCS.md explains the maths.
 import math
 import multiprocessing
 import os
@@ -385,11 +385,14 @@ EYE, TARGET = (0.8, 0.75, 1.4), (-0.1, 0.1, -2.1)
 FOCUS = length(sub(TARGET, EYE))  # sharp at the point looked at, in the red sphere, unless -f says otherwise
 
 
-def camera(width, height):
+def camera(width, height, eye=EYE):
     # Off to one side, so the checker boundary at x=0 does not split the picture down the middle.
-    eye, target = EYE, TARGET
-    forward = unit(sub(target, eye))
-    right = unit(cross(forward, (0.0, 1.0, 0.0)))
+    # -e moves the eye; it still looks at TARGET, and must not be on it or straight above or below.
+    side = cross(sub(TARGET, eye), (0.0, 1.0, 0.0))
+    if length(side) < 1e-9 * max(1.0, length(sub(TARGET, eye))) ** 2:
+        raise ValueError(f"the eye at {','.join(f'{c:g}' for c in eye)} is on or straight above or below the point looked at")
+    forward = unit(sub(TARGET, eye))
+    right = unit(side)
     up = cross(right, forward)
     half_w = math.tan(math.radians(55) / 2)
     return eye, forward, right, up, half_w, half_w * height / width
@@ -408,8 +411,8 @@ def lens_ray(eye, forward, right, up, direction, aperture, focus, rng):
 
 def render_row(job):
     global rng, LIGHT_RADIUS
-    y, width, height, samples, aperture, focus, LIGHT_RADIUS, GLASS.absorb = job
-    eye, forward, right, up, half_w, half_h = camera(width, height)
+    y, width, height, samples, aperture, focus, LIGHT_RADIUS, GLASS.absorb, eye = job
+    eye, forward, right, up, half_w, half_h = camera(width, height, eye)
     rng = random.Random(y)  # seeded by row, so any number of processes draws the same picture
     row = bytearray()
     for x in range(width):
@@ -428,11 +431,12 @@ def render_row(job):
     return bytes(row)
 
 
-def render(width=480, height=270, samples=2, processes=None, aperture=0.0, focus=None, light_radius=0.0, tint=None, model=None):
+def render(width=480, height=270, samples=2, processes=None, aperture=0.0, focus=None, light_radius=0.0, tint=None, model=None, eye=EYE):
     # No pixel depends on another, so rows can be drawn in any order on any core. One
     # core is left free by default, so the machine stays usable while it renders.
-    focus = FOCUS if focus is None else focus
-    jobs = [(y, width, height, samples, aperture, focus, light_radius, tint) for y in range(height)]
+    camera(width, height, eye)  # a bad eye is refused here, not once per row in every worker
+    focus = length(sub(TARGET, eye)) if focus is None else focus
+    jobs = [(y, width, height, samples, aperture, focus, light_radius, tint, eye) for y in range(height)]
     processes = processes or max(1, (os.cpu_count() or 2) - 1)
     if model:
         use_model(model)
@@ -477,9 +481,16 @@ if __name__ == "__main__":
     # -g R,G,B tints the glass ball: what it soaks up of each per unit crossed, so thick parts are deeper.
     tint = flag("-g", lambda v: tuple(float(x) for x in v.split(",")), None)
     model = flag("-m", str, None)
+    eye = flag("-e", lambda v: tuple(float(x) for x in v.split(",")), EYE)
     # float() takes nan and inf, which pass every comparison below; -a nan made a blank white picture.
-    if not all(math.isfinite(x) for x in (aperture, light_radius, focus or 1, *(tint or ()))):
-        sys.exit("-a, -f, -l and -g take ordinary numbers, not nan or inf")
+    if not all(math.isfinite(x) for x in (aperture, light_radius, focus or 1, *(tint or ()), *eye)):
+        sys.exit("-a, -f, -l, -g and -e take ordinary numbers, not nan or inf")
+    if len(eye) != 3:
+        sys.exit("-e takes three numbers, as in -e 0,3,2")
+    try:
+        camera(1, 1, eye)
+    except ValueError as e:
+        sys.exit(f"-e: {e}")
     if tint and (len(tint) != 3 or min(tint) < 0):
         sys.exit("-g takes three numbers, 0 or more, as in -g 0,1.5,2")
     if aperture < 0 or light_radius < 0 or (focus is not None and focus <= 0):
@@ -500,7 +511,7 @@ if __name__ == "__main__":
         sys.exit(f"{out}: {e}")
     if not existed:
         os.remove(out)
-    rows = render(width, height, samples, processes, aperture, focus, light_radius, tint, model)
+    rows = render(width, height, samples, processes, aperture, focus, light_radius, tint, model, eye)
     try:
         open(out, "wb").write(png(rows, width, height))
     except OSError as e:

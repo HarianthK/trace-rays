@@ -420,3 +420,20 @@ test asks for a 640-pixel, 16-sample render into a missing folder with a
 `load_obj` could read OBJ files, but nothing on the command line used it, so the only meshes were the ones in the code. `-m FILE.obj` loads one in the red ball's place: it is read once at scale 1 to find its box, then again scaled so its longest side is 1.6 (the ball's width), centred on where the ball stood, with its lowest point on the floor. It takes the ball's colour and shine. A file that is missing or not OBJ stops before rendering, with one line.
 
 Faces must wind counter-clockwise seen from outside, as OBJ says; a face wound the other way has its normal pointing in and comes out dark. On Windows each worker process starts from a fresh import, so the model given to the main process would not be in theirs. `render` hands the path to the pool's initializer and each worker loads it too. The test catches that: with 3 processes the picture must match 1 process byte for byte, and without the initializer it shows the ball.
+
+## Moving the eye
+
+The camera sat at one fixed spot, so the scene could only ever be seen from
+there. `-e X,Y,Z` moves the eye, which keeps looking at the same point in the
+red ball. The camera's right is the view direction crossed with straight up,
+so an eye on that point or straight above or below it has no right at all, and
+is refused with a reason instead of dividing by zero. The lens's default focus
+was the fixed distance from the old eye to that point; it is now worked out
+from whichever eye is used, or a moved eye would blur the thing it looks at.
+
+The eye goes to the worker processes inside each row's job, as the lens and
+glass settings do. The test renders from (0, 4, 2) on one core and on three
+and gets the same PNG, different from the usual picture, while passing the
+usual eye changes nothing. It checks the default focus against the new
+distance and refuses three eyes on the vertical through the target. Rows
+ignoring the eye and the focus staying at the old distance are each caught.

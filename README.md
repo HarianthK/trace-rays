@@ -13,6 +13,7 @@ PNG itself.
     python raytracer.py -w 320 -s 4 -a 0.12 -f 2.4       # a lens: sharp 2.4 units ahead, blurred elsewhere
     python raytracer.py -w 320 -s 3 -l 0.6               # a lamp of radius 0.6: soft shadows
     python raytracer.py -w 320 -s 3 -g 1.5,0.1,1.5       # green glass, deeper where it is thicker
+    python raytracer.py -w 320 -s 3 -e 0,4,2             # the same scene from higher up
 
 Each row is drawn independently, so rows are shared across processes. On this
 machine's four cores the full image above takes 112 seconds instead of 318,
@@ -51,6 +52,8 @@ routine make the whole picture.
 - Coloured glass: `-g` says how much red, green and blue the glass ball soaks
   up per unit, and Beer-Lambert's law takes that much more the further light
   travels inside, so the thick middle is deep and the rim pale.
+- Another viewpoint: `-e X,Y,Z` puts the eye there, still looking at the same
+  point, and a lens then focuses on that point from the new distance.
 - A checkered floor that is just the parity of the floored coordinates.
 - Grid supersampling, which is what removes the jagged edges.
 - sRGB gamma, without which the whole image looks muddy.

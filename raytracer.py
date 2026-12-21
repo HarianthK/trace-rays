@@ -460,6 +460,13 @@ def png(rows, width, height):
 
 if __name__ == "__main__":
     argv = sys.argv[1:]
+    if argv[:1] in (["-h"], ["--help"]):
+        print(open(__file__).read().split("\n")[1].replace("# Run: ", "usage: "))
+        sys.exit(0)
+    # Every flag takes one value, so a word in a flag's place that is not one is a typo, not something to ignore.
+    for word in argv[::2]:
+        if word not in ("-o", "-w", "-H", "-s", "-p", "-a", "-f", "-l", "-g", "-m", "-e"):
+            sys.exit(f"{word}: not a flag; try --help for the list")
 
     def flag(name, kind, default):
         if name not in argv:

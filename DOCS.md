@@ -437,3 +437,16 @@ and gets the same PNG, different from the usual picture, while passing the
 usual eye changes nothing. It checks the default focus against the new
 distance and refuses three eyes on the vertical through the target. Rows
 ignoring the eye and the focus staying at the old distance are each caught.
+
+## Unknown flags
+
+Every flag takes one value, so the arguments come in pairs. A first word of a
+pair that is not one of the eleven flags used to be skipped, so a typo like
+`-x 3` or `--width 640` rendered the default picture for minutes and wrote it
+without complaint. It is now a one-line error before any work starts, and
+`--help` prints the usage line.
+
+The test runs `-x 1`, `--width 9`, a trailing `-q` and a stray word, each of
+which must exit 1 with "not a flag", and `--help`, which must exit 0 and print
+the usage. Two breakages fail it: turning the flag check off, and dropping the
+`--help` branch.

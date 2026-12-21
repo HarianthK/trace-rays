@@ -15,6 +15,8 @@ PNG itself.
     python raytracer.py -w 320 -s 3 -g 1.5,0.1,1.5       # green glass, deeper where it is thicker
     python raytracer.py -w 320 -s 3 -e 0,4,2             # the same scene from higher up
 
+`python raytracer.py --help` lists the flags. A flag that does not exist, such as a mistyped `-x`, stops at once with a one-line error instead of being ignored and rendering the wrong picture for minutes.
+
 Each row is drawn independently, so rows are shared across processes. On this
 machine's four cores the full image above takes 112 seconds instead of 318,
 and the file is byte for byte the same either way. The glass ball more than

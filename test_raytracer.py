@@ -453,6 +453,12 @@ f 1/1 2/1 4
         for flags in (["-a", "nan"], ["-f", "inf"], ["-l", "nan"], ["-g", "nan,0,0"]):
             r = subprocess.run([sys.executable, rt.__file__, "-w", "8", "-s", "1", *flags, "-p", "1", "-o", out], capture_output=True, text=True)
             assert r.returncode != 0 and "not nan or inf" in r.stderr, f"{flags}: {r.returncode} {r.stderr[-200:]!r}"
+        # A flag that does not exist used to be ignored, and the full picture rendered without it.
+        for flags in (["-x", "1"], ["--width", "9"], ["-w", "8", "-q"], ["-w", "8", "stray"]):
+            r = subprocess.run([sys.executable, rt.__file__, "-s", "1", *flags, "-p", "1", "-o", out], capture_output=True, text=True, timeout=30)
+            assert r.returncode == 1 and "not a flag" in r.stderr and "Traceback" not in r.stderr, f"{flags}: {r.returncode} {r.stderr[-200:]!r}"
+        r = subprocess.run([sys.executable, rt.__file__, "--help"], capture_output=True, text=True)
+        assert r.returncode == 0 and r.stdout.startswith("usage: python raytracer.py") and "-m model.obj" in r.stdout, r
         r = subprocess.run([sys.executable, rt.__file__, "-w", "8", "-s", "1", "-p", "1", "-o", out], capture_output=True, text=True)
         assert r.stdout.strip().endswith("1 sample per pixel"), r.stdout
         # An -o that cannot be written is refused at once; this render would take minutes.

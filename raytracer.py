@@ -204,7 +204,7 @@ class Mesh:
 
 def load_obj(text, colour, reflect=0.0, scale=1.0, offset=(0.0, 0.0, 0.0)):
     # Wavefront OBJ: v and vn lines, and f lines as i, i/j, i//k or i/j/k, counted from 1 or,
-    # when negative, back from the latest. A face of more than three corners is fanned.
+    # when negative, back from the latest. A face of more than three corners is fanned; a trailing backslash joins the next line.
     verts, norms, tris = [], [], []
 
     def pick(table, k):
@@ -217,7 +217,17 @@ def load_obj(text, colour, reflect=0.0, scale=1.0, offset=(0.0, 0.0, 0.0)):
         if len(words) < 4:
             raise ValueError("a v or vn line needs three numbers")
         return tuple(float(w) for w in words[1:4])
-    for number, line in enumerate(text.splitlines(), 1):
+    # A line ending in a backslash goes on in the next; it is reported under the line it began on.
+    joined, held = [], None
+    for number, raw in enumerate(text.splitlines(), 1):
+        if held:
+            number, raw = held[0], held[1] + " " + raw
+        held = (number, raw.rstrip()[:-1]) if raw.rstrip().endswith("\\") else None
+        if not held:
+            joined.append((number, raw))
+    if held:
+        joined.append(held)
+    for number, line in joined:
         words = line.split("#")[0].split()
         if not words:
             continue

@@ -450,3 +450,9 @@ The test runs `-x 1`, `--width 9`, a trailing `-q` and a stray word, each of
 which must exit 1 with "not a flag", and `--help`, which must exit 0 and print
 the usage. Two breakages fail it: turning the flag check off, and dropping the
 `--help` branch.
+
+## Continued OBJ lines
+
+The OBJ format lets a line end in a backslash and go on in the next, which exporters use for faces with many corners. `load_obj` read the two halves as separate lines, so the first ended in a stray `\` that is not a number and the model was refused. The lines are now joined first, and an error is reported under the line the statement began on.
+
+The test reads a quad and a vertex split across lines and checks the triangles are exactly those of the same model on one line, and that a bad index on a joined face names its first line. Not joining at all, and joining but reporting the last line, each fail it.

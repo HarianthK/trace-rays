@@ -333,6 +333,16 @@ f 1/1 2/1 4
     # Exporters leave in faces of no area and normals of no length; the first is dropped, the second unused.
     flat = rt.load_obj("v 0 0 0\nv 1 0 0\nv 2 0 0\nv 0 1 0\nvn 0 0 0\nf 1 2 3\nf 1//1 2//1 4//1", rt.BLACK)
     assert len(flat.triangles) == 1 and flat.triangles[0].normals is None
+    # The OBJ format lets a backslash end a line that goes on in the next, as long faces are often written.
+    one = rt.load_obj("v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1 2 3 4\n", rt.BLACK)
+    split = rt.load_obj("v 0 0 \\\n  0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1 2 \\\n 3 \\\n 4\n", rt.BLACK)
+    shape = lambda m: [(t.a, t.e1, t.e2) for t in m.triangles]
+    assert len(split.triangles) == 2 and shape(split) == shape(one), "a backslash line was not joined"
+    try:
+        rt.load_obj("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 \\\n 9\n", rt.BLACK)
+        raise AssertionError("a bad index on a joined line was accepted")
+    except ValueError as e:
+        assert "line 4" in str(e), e
     print(f"meshes: 2000 rays find the same triangle through the box tree as without it, {hits} hits; OBJ read")
 
     # A round lamp, radius 1, ten units straight up; a ball halfway, off to the side. From the

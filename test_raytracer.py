@@ -338,6 +338,9 @@ f 1/1 2/1 4
     split = rt.load_obj("v 0 0 \\\n  0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1 2 \\\n 3 \\\n 4\n", rt.BLACK)
     shape = lambda m: [(t.a, t.e1, t.e2) for t in m.triangles]
     assert len(split.triangles) == 2 and shape(split) == shape(one), "a backslash line was not joined"
+    # A backslash inside a comment, as in a Windows path, ends nothing: the next line is still its own.
+    tri = rt.load_obj("# exported from C:\\models\\\nv 0 0 0\nv 1 0 0 # corner \\\nv 0 1 0\nf 1 2 3\n", rt.BLACK)
+    assert len(tri.triangles) == 1, "a comment ending in a backslash swallowed the next line"
     try:
         rt.load_obj("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 \\\n 9\n", rt.BLACK)
         raise AssertionError("a bad index on a joined line was accepted")

@@ -217,9 +217,10 @@ def load_obj(text, colour, reflect=0.0, scale=1.0, offset=(0.0, 0.0, 0.0)):
         if len(words) < 4:
             raise ValueError("a v or vn line needs three numbers")
         return tuple(float(w) for w in words[1:4])
-    # A line ending in a backslash goes on in the next; it is reported under the line it began on.
+    # A line ending in a backslash goes on in the next, unless the backslash is in a comment; it is reported under the line it began on.
     joined, held = [], None
     for number, raw in enumerate(text.splitlines(), 1):
+        raw = raw.split("#")[0]
         if held:
             number, raw = held[0], held[1] + " " + raw
         held = (number, raw.rstrip()[:-1]) if raw.rstrip().endswith("\\") else None

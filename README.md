@@ -40,7 +40,7 @@ routine make the whole picture.
 - Meshes: triangles with a normal at each corner, blended across the face so
   a curved surface looks curved, behind a bounding volume hierarchy, so a ray
   tests only the triangles in the boxes it passes through. `load_obj` reads
-  Wavefront OBJ files, including lines continued with a trailing backslash, and `torus` makes the ring in the picture, 1,024
+  Wavefront OBJ files, including lines continued with a trailing backslash (but not in a comment), and `torus` makes the ring in the picture, 1,024
   triangles that cost a ray about as much as two spheres.
 - Your own model: `-m model.obj` stands it on the floor in the red ball's
   place, scaled so its longest side is the ball's width.

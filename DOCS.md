@@ -456,3 +456,9 @@ the usage. Two breakages fail it: turning the flag check off, and dropping the
 The OBJ format lets a line end in a backslash and go on in the next, which exporters use for faces with many corners. `load_obj` read the two halves as separate lines, so the first ended in a stray `\` that is not a number and the model was refused. The lines are now joined first, and an error is reported under the line the statement began on.
 
 The test reads a quad and a vertex split across lines and checks the triangles are exactly those of the same model on one line, and that a bad index on a joined face names its first line. Not joining at all, and joining but reporting the last line, each fail it.
+
+## Backslashes in comments
+
+A comment that ended in a backslash, such as `# exported from C:\models\`, joined the next line to itself, so that line, often the first vertex, vanished and every face index after it was off by one. Comments are now cut off before the line is checked for a trailing backslash.
+
+The test reads a model with a comment ending in a backslash before its vertices and another on a vertex line, and expects the one triangle. Checking for the backslash before cutting the comment fails it with a face index naming nothing.
